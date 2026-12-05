@@ -1,4 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
+import newPhotos from './salonPublicGallery.json'
+import './salon-public-gallery.css'
 
 interface SalonGalleryProps {
   isOpen: boolean
@@ -16,8 +18,27 @@ const GALLERY_IMAGES = [
   '/hero-radovi/rad-8.jpg',
   '/hero-radovi/rad-9.jpg',
 ]
+type GalleryPhoto = { src: string; thumb: string; video?: string }
+const galleryPhotos: GalleryPhoto[] = [
+  ...newPhotos,
+  ...GALLERY_IMAGES.map((src) => ({ src, thumb: src })),
+]
 
 export function SalonGallery({ isOpen, onClose }: SalonGalleryProps) {
+  return isOpen ? <OpenSalonGallery onClose={onClose} /> : null
+}
+
+function OpenSalonGallery({ onClose }: Pick<SalonGalleryProps, 'onClose'>) {
+  const [detail, setDetail] = useState(false)
+  const [playing, setPlaying] = useState(false)
+  const gridRef = useRef<HTMLDivElement>(null)
+  const detailRef = useRef<HTMLButtonElement>(null)
+  useEffect(() => {
+    if (detail) detailRef.current?.focus()
+    else if (!gridRef.current?.contains(document.activeElement)) {
+      gridRef.current?.querySelector<HTMLButtonElement>('button[data-active="true"]')?.focus({ preventScroll: true })
+    }
+  }, [detail])
   const [currentIndex, setCurrentIndex] = useState(0)
   const [zoom, setZoom] = useState(1)
   const [panX, setPanX] = useState(0)
@@ -27,38 +48,39 @@ export function SalonGallery({ isOpen, onClose }: SalonGalleryProps) {
   const lastTouchRef = useRef({ distance: 0, centerX: 0, centerY: 0, timestamp: 0 })
   const lastPanRef = useRef({ x: 0, y: 0 })
 
-  // Disable scroll when gallery is open
   useEffect(() => {
-    if (isOpen) {
-      document.body.style.overflow = 'hidden'
-      document.documentElement.style.overflow = 'hidden'
-    } else {
-      document.body.style.overflow = ''
-      document.documentElement.style.overflow = ''
-    }
+    const bodyOverflow = document.body.style.overflow
+    const rootOverflow = document.documentElement.style.overflow
+    document.body.style.overflow = 'hidden'
+    document.documentElement.style.overflow = 'hidden'
     return () => {
-      document.body.style.overflow = ''
-      document.documentElement.style.overflow = ''
+      document.body.style.overflow = bodyOverflow
+      document.documentElement.style.overflow = rootOverflow
     }
-  }, [isOpen])
+  }, [])
 
-  // Keyboard navigation
   useEffect(() => {
-    if (!isOpen) return
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        onClose()
-      } else if (e.key === 'ArrowLeft') {
-        setCurrentIndex((prev) => (prev - 1 + GALLERY_IMAGES.length) % GALLERY_IMAGES.length)
-        resetZoom()
-      } else if (e.key === 'ArrowRight') {
-        setCurrentIndex((prev) => (prev + 1) % GALLERY_IMAGES.length)
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        event.preventDefault()
+        if (detail) {
+          setPlaying(false)
+          setDetail(false)
+        }
+        else onClose()
+      }
+      if (!detail || event.target instanceof HTMLVideoElement) return
+      if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
+        event.preventDefault()
+        const direction = event.key === 'ArrowLeft' ? -1 : 1
+        setCurrentIndex((prev) => (prev + direction + galleryPhotos.length) % galleryPhotos.length)
+        setPlaying(false)
         resetZoom()
       }
     }
     window.addEventListener('keydown', handleKeyDown)
     return () => window.removeEventListener('keydown', handleKeyDown)
-  }, [isOpen, onClose])
+  }, [detail, onClose])
 
   function resetZoom() {
     setZoom(1)
@@ -67,12 +89,14 @@ export function SalonGallery({ isOpen, onClose }: SalonGalleryProps) {
   }
 
   function nextImage() {
-    setCurrentIndex((prev) => (prev + 1) % GALLERY_IMAGES.length)
+    setCurrentIndex((prev) => (prev + 1) % galleryPhotos.length)
+    setPlaying(false)
     resetZoom()
   }
 
   function prevImage() {
-    setCurrentIndex((prev) => (prev - 1 + GALLERY_IMAGES.length) % GALLERY_IMAGES.length)
+    setCurrentIndex((prev) => (prev - 1 + galleryPhotos.length) % galleryPhotos.length)
+    setPlaying(false)
     resetZoom()
   }
 
@@ -152,28 +176,63 @@ export function SalonGallery({ isOpen, onClose }: SalonGalleryProps) {
     }
   }
 
-  if (!isOpen) return null
+  const selectedPhoto = galleryPhotos[currentIndex]
 
   return (
-    <div className="salon-gallery-modal">
+    <div className="salon-gallery-modal" role="dialog" aria-modal="true" aria-label="Galerija frizura">
       <div className="salon-gallery-overlay" onClick={onClose}></div>
       <div className="salon-gallery-container" ref={containerRef}>
-        {/* Close button */}
-        <button className="salon-gallery-close" onClick={onClose} aria-label="Zatvori galeriju">
-          ✕
+        <section className="salon-portfolio" hidden={detail}>
+          <div className="salon-portfolio-header">
+            <div>
+              <h2>Galerija frizura</h2>
+              <p>{galleryPhotos.length} fotografija</p>
+            </div>
+            <button type="button" className="salon-portfolio-control" onClick={onClose} aria-label="Zatvori galeriju">×</button>
+          </div>
+          <div className="salon-portfolio-scroll">
+            <div className="salon-portfolio-grid" ref={gridRef}>
+              {galleryPhotos.map(({ src, thumb, video }, index) => (
+                <button type="button" key={src} data-active={index === currentIndex}
+                  aria-label={video ? `Pokreni video ${index + 1}` : `Otvori fotografiju ${index + 1}`}
+                  onClick={() => { setCurrentIndex(index); resetZoom(); setPlaying(Boolean(video)); setDetail(true) }}>
+                  <img src={thumb} alt="" loading={index < 12 ? 'eager' : 'lazy'} decoding="async" />
+                  {video && <span className="salon-portfolio-playbadge" aria-hidden="true">▶</span>}
+                </button>
+              ))}
+            </div>
+          </div>
+        </section>
+
+        {detail && <>
+        <button ref={detailRef} type="button" className="salon-portfolio-control salon-portfolio-back" onClick={() => { setPlaying(false); setDetail(false) }}>
+          ← Sve fotografije
         </button>
 
         {/* Image counter */}
         <div className="salon-gallery-counter">
-          {currentIndex + 1} / {GALLERY_IMAGES.length}
+          {currentIndex + 1} / {galleryPhotos.length}
         </div>
 
         {/* Main image area */}
         <div className="salon-gallery-image-wrapper">
-          <img
+          {playing && selectedPhoto.video ? (
+            <video
+              key={selectedPhoto.video}
+              className="salon-portfolio-video"
+              src={selectedPhoto.video}
+              poster={selectedPhoto.src}
+              aria-label="Video frizure"
+              playsInline
+              muted
+              controls
+              autoPlay
+              preload="none"
+            />
+          ) : <img
             ref={imageRef}
-            src={GALLERY_IMAGES[currentIndex]}
-            alt={`Salon rad ${currentIndex + 1}`}
+            src={selectedPhoto.src}
+            alt={`Frizura iz salona, fotografija ${currentIndex + 1}`}
             className="salon-gallery-image"
             onDoubleClick={handleDoubleClick}
             onTouchStart={handleTouchStart}
@@ -184,29 +243,19 @@ export function SalonGallery({ isOpen, onClose }: SalonGalleryProps) {
               cursor: zoom > 1 ? 'grab' : 'pointer',
             }}
             draggable={false}
-          />
+          />}
         </div>
 
-        {/* Navigation arrows */}
-        <button
-          className="salon-gallery-nav salon-gallery-nav-prev"
-          onClick={prevImage}
-          aria-label="Prethodna fotografija"
-        >
-          ◀
-        </button>
-        <button
-          className="salon-gallery-nav salon-gallery-nav-next"
-          onClick={nextImage}
-          aria-label="Sljedeća fotografija"
-        >
-          ▶
-        </button>
+        <button type="button" className="salon-gallery-nav salon-gallery-nav-prev" onClick={prevImage} aria-label="Prethodna fotografija">‹</button>
+        <button type="button" className="salon-gallery-nav salon-gallery-nav-next" onClick={nextImage} aria-label="Sljedeća fotografija">›</button>
 
-        {/* Touch hint */}
-        <div className="salon-gallery-hint">
-          {zoom > 1 ? 'Vuci za pomicanje • Dvoklik za smanjenje' : 'Dvoklik za povećanje • Vuci za promjenu fotografije'}
-        </div>
+        {selectedPhoto.video ? (
+          <button type="button" className="salon-portfolio-control salon-portfolio-video-control"
+            onClick={() => { resetZoom(); setPlaying(!playing) }}>
+            {playing ? 'Povratak na fotografiju' : '▶ Reproduciraj video'}
+          </button>
+        ) : <div className="salon-gallery-hint">Prijeđite prstom ili koristite strelice</div>}
+        </>}
       </div>
     </div>
   )

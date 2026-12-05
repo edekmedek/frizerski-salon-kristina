@@ -1,0 +1,71 @@
+.salon-portfolio {
+  width: min(1120px, 100%);
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  color: #fff;
+}
+.salon-portfolio[hidden] { display: none; }
+.salon-portfolio-header {
+  display: flex;
+  flex: none;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 8px 12px;
+}
+.salon-portfolio-header h2 { margin: 0; color: #fff; font-size: clamp(1.35rem, 4vw, 2rem); }
+.salon-portfolio-header p { margin: 3px 0 0; color: #ddd; }
+.salon-portfolio-control {
+  flex: none;
+  min-height: 44px;
+  min-width: 44px;
+  padding: 4px 12px;
+  background: #282124;
+  color: #fff;
+  border: 1px solid #ac9ca2;
+  border-radius: 12px;
+  font: inherit;
+  cursor: pointer;
+}
+.salon-portfolio-back { position: absolute; inset: 12px auto auto 12px; z-index: 20; }
+.salon-portfolio-scroll { min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 4px 8px 16px; }
+.salon-portfolio-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(155px, 1fr));
+  gap: 10px;
+}
+.salon-portfolio-grid button {
+  display: block;
+  padding: 0;
+  border: 0;
+  border-radius: 9px;
+  overflow: hidden;
+  aspect-ratio: 1;
+  background: #282124;
+  cursor: pointer;
+}
+.salon-portfolio-grid img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.salon-portfolio-grid button:focus-visible,
+.salon-portfolio-control:focus-visible { outline: 3px solid #fac4d5; outline-offset: 2px; }
+@media (max-width: 520px) {
+  .salon-portfolio-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+}
+
+.salon-portfolio-grid button { position: relative; }
+.salon-portfolio-playbadge {
+  position: absolute;
+  right: 7px;
+  bottom: 7px;
+  padding: 4px 8px;
+  border-radius: 6px;
+  background: #231d20e6;
+  color: #fff;
+}
+.salon-portfolio-video {
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: contain;
+}
+.salon-portfolio-video-control { position: absolute; bottom: 3px; z-index: 20; }
+.salon-gallery-container:has(.salon-portfolio-video-control) > .salon-gallery-image-wrapper { max-height: calc(100dvh - 146px); }

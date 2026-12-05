@@ -66,3 +66,11 @@ Ažurirano: 14.11.2026. Ovaj dokument pročitati na početku sljedećeg rada na 
 - Provjeriti status završne produkcijske objave ako se to traži.
 - `README.md` je još generički Vite tekst; `PROJECT_GUIDE.md` ima stariji checkpoint i treba ga povremeno uskladiti s aktualnim kodom.
 - Ne spremati stvarne lozinke, tokene, privatne e-mail adrese ni sadržaj `.env.local` u dokumentaciju.
+
+
+## 05.12.2026. - lokalni pregled javne galerije
+- Izvor: odabrane datoteke iz mape `Slike/Za galeriju`; originali i drugi albumi nisu mijenjani.
+- Naslovnica otvara mrezu bez prijave: 9 ranijih fotografija, 130 novih i 5 samostalnih video-plocica.
+- 84 videa uparena su s istoimenim fotografijama. Ostalih pet ima minijature iz videa. Fotografije koriste WebP; videi su H.264 bez zvuka, pokrecu se izravno klikom na oznacenu slicicu; prije klika se ne ucitavaju.
+- Izmjene: `src/SalonGallery.tsx`, `src/salon-public-gallery.css`, `src/salonPublicGallery.json`, `src/SalonGallery.test.tsx` i web-kopije u `public/galerija-radovi`.
+- Javna objava odobrena 05.12.2026. Za objavu stageati samo navedene datoteke i ovaj dnevnik. Ne stageati izvorni direktorij `Slike`.
