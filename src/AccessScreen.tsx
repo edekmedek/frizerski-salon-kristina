@@ -4,6 +4,7 @@ import { supabase } from './lib/supabase'
 import { adminLoginErrorMessage, adminRecoveryRedirect, adminRoleErrorMessage } from './lib/adminAuth'
 import { PricingPage } from './PricingPage'
 import { SalonGallery } from './SalonGallery'
+import { SalonHomepage } from './SalonHomepage'
 import './Portal.css'
 
 type AccessMode = 'home' | 'home-redesigned' | 'pricing' | 'admin-picker' | 'admin' | 'admin-recovery' | 'admin-reset-password' | 'client' | 'activate' | 'change-pin' | 'register'
@@ -55,6 +56,7 @@ export function AccessScreen() {
   const [working, setWorking] = useState(false)
   const [recoveryReady, setRecoveryReady] = useState(false)
   const [galleryOpen, setGalleryOpen] = useState(false)
+  const [galleryStartingKey,setGalleryStartingKey] = useState<string>()
 
   useEffect(() => {
     if (!supabase || !recoveryRequested) return
@@ -328,53 +330,13 @@ export function AccessScreen() {
     }
   }
 
-  return <main className={`access-page${mode === 'home-redesigned' ? ' salon-redesigned-page' : ''}`}><section className={`access-card${mode === 'home-redesigned' ? ' salon-home' : mode === 'pricing' ? ' pricing-access-card' : ''}`}>
-    <div className="portal-brand"><span>K</span><div><strong>Salon Kristina</strong>{mode !== 'home-redesigned' && <small>Topla elegancija</small>}</div></div>
-    {mode === 'home-redesigned' && <div className="salon-redesigned-content">
-      <section className="redesigned-hero">
-        <div className="redesigned-hero-overlay"></div>
-        <div className="redesigned-hero-content"><div className="hero-floating-photos" aria-hidden="true"><img src="/hero-radovi/rad-1.jpg" alt="" loading="lazy" decoding="async" /><img src="/hero-radovi/rad-2.jpg" alt="" loading="lazy" decoding="async" /><img src="/hero-radovi/rad-3.jpg" alt="" loading="lazy" decoding="async" /><img src="/hero-radovi/rad-4.jpg" alt="" loading="lazy" decoding="async" /><img src="/hero-radovi/rad-5.jpg" alt="" loading="lazy" decoding="async" /><img src="/hero-radovi/rad-6.jpg" alt="" loading="lazy" decoding="async" /><img src="/hero-radovi/rad-7.jpg" alt="" loading="lazy" decoding="async" /><img src="/hero-radovi/rad-8.jpg" alt="" loading="lazy" decoding="async" /><img src="/hero-radovi/rad-9.jpg" alt="" loading="lazy" decoding="async" /></div><img className="redesigned-kristina-avatar" src="/kristina-karikatura.jpeg" alt="Karikatura Kristine" />
-          <h1>Frizerski salon Kristina</h1>
-          <p>Mjesto posvećeno lijepoj, njegovanoj kosi i frizuri u kojoj ćete se osjećati kao svoji.</p>
-          <div className="hero-buttons-container">
-            <button className="redesigned-booking-button" onClick={() => setMode('client')}>
-              Rezerviraj termin
-            </button>
-            <button className="redesigned-gallery-button" onClick={() => setGalleryOpen(true)}>
-              Galerija
-            </button>
-          </div>
-        </div>
-      </section>
-
-      <section className="redesigned-content-section">
-        <h2>Termini prema dogovoru</h2>
-        <p>
-          Salon Kristina ne funkcionira prema fiksnom radnom vremenu. Svaki termin dogovara se individualno
-          prema vašim potrebama i mogućnostima. Pošaljite nam zahtjev za željeni termin, a mi ćemo vam se odgovoriti
-          što je prije moguće.
-        </p>
-      </section>
-
-      <section className="redesigned-content-section">
-        <h2>O salonu</h2>
-        <p>
-          Sa iskustvom i strašću za frizurskom uslugom, Salon Kristina nudi personalizirane tretmane
-          koji su prilagođeni vašim potrebama. Naš tim stručnjaka čini sve da vam pružimo najbolje iskustvo
-          i rezultate od kojih ćete biti zadovoljni.
-        </p>
-      </section>
-
-      <footer className="redesigned-footer">
-        <strong>Salon Kristina</strong>
-        <p>Školska 18, Pušćine, 40305 Nedelišće</p>
-        <div className="redesigned-footer-links">
-          <button onClick={() => setMode('pricing')}>Cjenik</button>
-          <span>•</span>
-          <button onClick={showAdminPicker}>Administracija</button>
-        </div>
-      </footer>
-    </div>}
+  if(mode==='home-redesigned') return <>
+    <SalonHomepage onClient={()=>{setMessage('');setMode('client')}} onAdmin={showAdminPicker} onPrices={()=>setMode('pricing')}
+      onGallery={tile=>{setGalleryStartingKey(tile?.key);setGalleryOpen(true)}}/>
+    <SalonGallery isOpen={galleryOpen} initialTileKey={galleryStartingKey} onClose={()=>setGalleryOpen(false)}/>
+  </>
+  return <main className="access-page"><section className={mode==='pricing'?'access-card pricing-access-card':'access-card'}>
+    <div className="portal-brand"><span>K</span><div><strong>Salon Kristina</strong><small>Topla elegancija</small></div></div>
     {mode === 'pricing' && <PricingPage onClose={() => setMode('home-redesigned')} />}
     {mode === 'admin-picker' && <form onSubmit={event => event.preventDefault()}>
       <h1>Administracija</h1>
@@ -399,6 +361,5 @@ export function AccessScreen() {
     {mode === 'activate' && <form onSubmit={event=>void activatePortal(event)}><h1>Aktivirajte pristup</h1><p>Unesite svoj broj mobitela i odaberite stalni četveroznamenkasti PIN.</p><label>Broj mobitela<input type="tel" inputMode="tel" autoComplete="tel" required value={phone} onChange={event=>setPhone(event.target.value)}/></label><label>Novi PIN<input type="password" inputMode="numeric" autoComplete="new-password" pattern="[0-9]{4}" maxLength={4} required value={pin} onChange={event=>setPin(event.target.value.replace(/\D/g,'').slice(0,4))}/></label><label>Potvrdite PIN<input type="password" inputMode="numeric" autoComplete="new-password" pattern="[0-9]{4}" maxLength={4} required value={pinConfirm} onChange={event=>setPinConfirm(event.target.value.replace(/\D/g,'').slice(0,4))}/></label>{message&&<p className="form-message" role="alert">{message}</p>}<button className="primary" disabled={working} type="submit">{working?'Aktivacija…':'Aktiviraj portal'}</button></form>}
     {mode === 'change-pin' && <form onSubmit={event=>void changeTemporaryPin(event)}><h1>Postavite stalni PIN</h1><p className="important-note">Prije nastavka morate zamijeniti privremeni PIN.</p><label>Novi stalni PIN<input type="password" inputMode="numeric" autoComplete="new-password" pattern="[0-9]{4}" maxLength={4} required value={pin} onChange={event=>setPin(event.target.value.replace(/\\D/g,'').slice(0,4))}/></label><label>Potvrdite PIN<input type="password" inputMode="numeric" autoComplete="new-password" pattern="[0-9]{4}" maxLength={4} required value={pinConfirm} onChange={event=>setPinConfirm(event.target.value.replace(/\\D/g,'').slice(0,4))}/></label>{message&&<p className="form-message" role="alert">{message}</p>}<button className="primary" disabled={working} type="submit">{working?'Spremanje…':'Spremi stalni PIN'}</button></form>}
     {mode === 'register' && <form onSubmit={event=>void registerClient(event)}><h1>Registracija klijenta</h1><p>Registrirajte se imenom, prezimenom, brojem mobitela i četveroznamenkastim PIN-om.</p><label>Ime<input type="text" autoComplete="given-name" required value={firstName} onChange={event=>setFirstName(event.target.value)}/></label><label>Prezime<input type="text" autoComplete="family-name" required value={lastName} onChange={event=>setLastName(event.target.value)}/></label><label>Broj mobitela<input type="tel" inputMode="tel" autoComplete="tel" required value={phone} onChange={event=>setPhone(event.target.value)}/></label><label>PIN<input type="password" inputMode="numeric" autoComplete="new-password" pattern="[0-9]{4}" maxLength={4} required value={pin} onChange={event=>setPin(event.target.value.replace(/\\D/g,'').slice(0,4))}/></label><label>Potvrdite PIN<input type="password" inputMode="numeric" autoComplete="new-password" pattern="[0-9]{4}" maxLength={4} required value={pinConfirm} onChange={event=>setPinConfirm(event.target.value.replace(/\\D/g,'').slice(0,4))}/></label>{message&&<p className="form-message" role="alert">{message}</p>}<button className="primary" disabled={working} type="submit">{working?'Registracija…':'Registriraj se'}</button><button className="link" type="button" onClick={()=>{setMode('client');setMessage('');setRegisterOffer(false)}}>Natrag na prijavu</button></form>}
-    <SalonGallery isOpen={galleryOpen} onClose={() => setGalleryOpen(false)} />
   </section></main>
 }

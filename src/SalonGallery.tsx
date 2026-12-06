@@ -7,6 +7,7 @@ import './salon-public-gallery.css'
 
 interface SalonGalleryProps {
   isOpen: boolean
+  initialTileKey?: string
   onClose: () => void
 }
 
@@ -27,11 +28,11 @@ const offlinePhotos: GalleryTile[] = [
   ...GALLERY_IMAGES.map((src) => ({ src, thumb: src, key: src })),
 ]
 
-export function SalonGallery({ isOpen, onClose }: SalonGalleryProps) {
-  return isOpen ? <OpenSalonGallery onClose={onClose} /> : null
+export function SalonGallery({ isOpen, onClose, initialTileKey }: SalonGalleryProps) {
+  return isOpen ? <OpenSalonGallery onClose={onClose} initialTileKey={initialTileKey} /> : null
 }
 
-function OpenSalonGallery({ onClose }: Pick<SalonGalleryProps, 'onClose'>) {
+function OpenSalonGallery({ onClose,initialTileKey }: Pick<SalonGalleryProps, 'onClose'|'initialTileKey'>) {
   const [galleryPhotos, setGalleryPhotos] = useState<GalleryTile[]>(supabase ? [] : offlinePhotos)
   const [status, setStatus] = useState<'loading' | 'ready' | 'error'>(supabase ? 'loading' : 'ready')
   const [side, setSide] = useState<'before' | 'after'>('before')
@@ -44,7 +45,10 @@ function OpenSalonGallery({ onClose }: Pick<SalonGalleryProps, 'onClose'>) {
         const { media, pairs } = await listPortfolio(client, true)
         const signed = await portfolioUrls(client, media)
         if (!cancelled) {
-          setGalleryPhotos(publicTiles(media, pairs, signed))
+          const photos=publicTiles(media, pairs, signed)
+          setGalleryPhotos(photos)
+          const startingIndex=initialTileKey?photos.findIndex(photo=>photo.key===initialTileKey):-1
+          if(startingIndex>=0){setCurrentIndex(startingIndex);setDetail(true)}
           setStatus('ready')
         }
       } catch {
@@ -52,7 +56,7 @@ function OpenSalonGallery({ onClose }: Pick<SalonGalleryProps, 'onClose'>) {
       }
     })()
     return () => { cancelled = true }
-  }, [])
+  }, [initialTileKey])
   const [detail, setDetail] = useState(false)
   const [playing, setPlaying] = useState(false)
   const gridRef = useRef<HTMLDivElement>(null)
