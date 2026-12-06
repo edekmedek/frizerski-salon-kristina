@@ -13,7 +13,6 @@ import './KeyboardViewport.css'
 
 function App() {
   useKeyboardViewport()
-  const isPasswordRecovery = new URLSearchParams(window.location.search).has('admin-recovery') || window.location.hash.includes('admin-recovery')
   const [session, setSession] = useState<PortalSession | null>(null)
   const [restoringSession, setRestoringSession] = useState(true)
   const [accessIssue, setAccessIssue] = useState('')
@@ -38,8 +37,10 @@ function App() {
     let active = true
 
     async function restoreSupabaseSession(authSession: Session | null, source: string) {
-      if (isPasswordRecovery) { setSession(null); setAccessIssue(''); setRestoringSession(false); return }
       const requestId = ++authRequestRef.current
+      // Password recovery clears its URL without remounting App. Read the current URL at each auth event.
+      const isPasswordRecovery = new URLSearchParams(window.location.search).has('admin-recovery') || window.location.hash.includes('admin-recovery')
+      if (isPasswordRecovery) { setSession(null); setAccessIssue(''); setRestoringSession(false); return }
       const user = authSession?.user
       console.info('[auth]', source, {
         event: source,
