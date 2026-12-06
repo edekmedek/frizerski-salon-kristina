@@ -12,6 +12,7 @@ export function SalonPortfolioAdmin({ client, allowMultiple = true, localPreview
   const [names, setNames] = useState(new Map<string, string>())
   const [context, setContext] = useState<{ row: PortfolioMedia; x: number; y: number; inPreview: boolean } | null>(null)
   const [editingGroupId, setEditingGroupId] = useState('')
+  const [confirmGroupDelete, setConfirmGroupDelete] = useState(false)
   const [addingMediaId, setAddingMediaId] = useState('')
   const [addingPhase, setAddingPhase] = useState<ComparisonPhase>('before')
   const [grouping, setGrouping] = useState<PortfolioMedia | null>(null)
@@ -177,7 +178,7 @@ export function SalonPortfolioAdmin({ client, allowMultiple = true, localPreview
           if (result.error) throw result.error
         }
         if (allowMultiple && groupsReady) return <article key={pair.id}><button type="button" className="portfolio-group-open"
-          onClick={() => {setEditingGroupId(pair.id);setAddingMediaId('');setAddingPhase('before')}}>
+          onClick={() => {setEditingGroupId(pair.id);setConfirmGroupDelete(false);setAddingMediaId('');setAddingPhase('before')}}>
           <strong>{named(pair)}</strong>
           <div className="portfolio-admin-duo">{(['before','after'] as const).map(side => {
             const members = groupMembers(pair,side)
@@ -310,7 +311,30 @@ export function SalonPortfolioAdmin({ client, allowMultiple = true, localPreview
             </select></label>
             <button type="submit" className="primary" disabled={!pendingMedia || !!busy}>Dodaj u grupu</button>
           </form>
-          <button type="button" className="secondary" autoFocus disabled={!!busy} onClick={() => setEditingGroupId('')}>Zatvori</button>
+          {confirmGroupDelete && <div role="group" aria-label="Potvrda brisanja grupe">
+            <p>Obrisat će se samo grupa. Slike i videi ostaju u galeriji sa svojom dosadašnjom vidljivošću.</p>
+            <div className="portfolio-admin-controls">
+              <button type="button" className="secondary" disabled={!!busy} onClick={() => setConfirmGroupDelete(false)}>Odustani</button>
+              <button type="button" className="secondary" disabled={!!busy} onClick={() => {
+                const groupId = editingGroup.id
+                void run('Brisanje grupe…', async () => {
+                  const result = localPreview
+                    ? await client.from('salon_portfolio_pairs').delete().eq('id', groupId).select('id').single()
+                    : await client.rpc('delete_salon_portfolio_group', {p_group:groupId})
+                  if (result.error) {
+                    if (result.error.code === 'PGRST202' || result.error.code === '42883') throw new Error('Brisanje grupa još nije uključeno u bazi.')
+                    throw result.error
+                  }
+                }, 'Grupa je obrisana. Slike i videi su zadržani.').then(saved => {
+                  if (saved) { setEditingGroupId(''); setConfirmGroupDelete(false) }
+                })
+              }}>Potvrdi brisanje grupe</button>
+            </div>
+          </div>}
+          <div className="portfolio-admin-controls">
+            <button type="button" className="secondary" autoFocus disabled={!!busy} onClick={() => setEditingGroupId('')}>Zatvori</button>
+            {!confirmGroupDelete && <button type="button" className="secondary" disabled={!!busy} onClick={() => setConfirmGroupDelete(true)}>Obriši grupu</button>}
+          </div>
         </div>
       </div>}
       {preview && <div className="portfolio-admin-modal-backdrop" onClick={() => { request.current += 1; setPreview(null) }}>

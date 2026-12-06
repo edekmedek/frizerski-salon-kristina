@@ -25,6 +25,7 @@ function mockGallery(){
     const pick=()=>groups.find(g=>g.id===String(args.p_group))!
     const media=String(args.p_media)
     if(name==='list_salon_portfolio_groups')return empty(structuredClone(groups))
+    if(name==='delete_salon_portfolio_group'){ const g=pick(); groups=groups.filter(group=>group!==g); return empty(g.id) }
     if(name==='set_salon_portfolio_group_visibility'){pick().published=Boolean(args.p_published);return empty(pick().id)}
     if(name==='edit_salon_portfolio_group_member'){
       const g=pick()
@@ -115,4 +116,30 @@ it('switches between private and public from the enlarged image menu',async()=>{
     await waitFor(()=>expect(photos[0].published).toBe(published))
     await waitFor(()=>expect(screen.queryByRole('dialog',{name:'Povećana stavka'})).not.toBeInTheDocument())
   }
+})
+
+it('deletes only the selected group after confirmation and preserves photos, videos and visibility after reload',async()=>{
+  mockGallery()
+  photos[1].video_path='/test-video.mp4'
+  groups=[
+    {id:'old',label:'Stara grupa',before_id:'1',after_id:'2',extra_after_ids:['5'],published:true},
+    {id:'other',label:'Druga grupa',before_id:'3',after_id:'4',published:true},
+  ]
+  const original=structuredClone(photos)
+  const renderAdmin=()=>render(<SalonPortfolioAdmin client={api as unknown as SupabaseClient}/>)
+  const root=renderAdmin()
+  fireEvent.click(await screen.findByRole('button',{name:/Stara grupa/}))
+  const editor=screen.getByRole('dialog',{name:'Uredi grupu'})
+  fireEvent.click(within(editor).getByRole('button',{name:'Obriši grupu'}))
+  fireEvent.click(within(editor).getByRole('button',{name:'Odustani'}))
+  expect(groups).toHaveLength(2)
+  fireEvent.click(within(editor).getByRole('button',{name:'Obriši grupu'}))
+  fireEvent.click(within(editor).getByRole('button',{name:'Potvrdi brisanje grupe'}))
+  await waitFor(()=>expect(screen.queryByRole('dialog',{name:'Uredi grupu'})).not.toBeInTheDocument())
+  expect(api.rpc).toHaveBeenCalledWith('delete_salon_portfolio_group',{p_group:'old'})
+  expect(photos).toEqual(original)
+  root.unmount();renderAdmin()
+  expect(await screen.findByRole('button',{name:/Druga grupa/})).toBeVisible()
+  expect(screen.queryByRole('button',{name:/Stara grupa/})).not.toBeInTheDocument()
+  for (const n of [1,2,5]) expect(screen.getByRole('button',{name:'Povećaj: Fotografija '+n})).toBeVisible()
 })
