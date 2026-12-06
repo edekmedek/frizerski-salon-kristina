@@ -73,3 +73,5 @@
 .salon-portfolio-pair-label { position: absolute; left: 7px; top: 7px; color: white; background: #231d20e6; border-radius: 6px; padding: 4px 8px; }
 .salon-portfolio-pair-controls { position: absolute; z-index: 20; left: 50%; top: 62px; transform: translateX(-50%); display: flex; gap: .4rem; }
 .salon-portfolio-pair-controls [aria-pressed="true"] { background: #a23f66; }
+.salon-portfolio-group-side h3 { color:#fff; margin:1rem .25rem .5rem; }
+.salon-gallery-container:fullscreen { background:#21151e; }

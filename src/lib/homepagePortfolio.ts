@@ -42,7 +42,7 @@ export function selectHomepageRows(media:PortfolioMedia[], selection:HomepageSel
 export async function loadHomepage(client:SupabaseClient) {
   const [{media,pairs},selection]=await Promise.all([listPortfolio(client,true),readHomepageSelection(client,true)])
   const selected=selectHomepageRows(media,selection)
-  const groupIds=new Set(pairs.filter(p=>p.published).slice(0,3).flatMap(p=>[p.before_id,p.after_id]))
+  const groupIds=new Set(pairs.filter(p=>p.published).slice(0,3).flatMap(p=>[p.before_id,p.after_id,...(p.extra_before_ids??[]),...(p.extra_after_ids??[])]))
   const groupRows=media.filter(row=>groupIds.has(row.id))
   const urls=await portfolioUrls(client,[...selected,...groupRows].map(row=>({...row,video_path:null})))
   const photos=selected.flatMap(row=>asPhoto(row,urls) ?? [])

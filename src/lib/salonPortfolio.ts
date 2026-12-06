@@ -5,11 +5,11 @@ export type PortfolioMedia = {
   id: string; label: string; image_path: string; thumb_path: string; video_path: string | null
   published: boolean; legacy: boolean; sort_order: number
 }
-export type PortfolioPair = { id: string; before_id: string; after_id: string; published: boolean }
+export type PortfolioPair = { id: string; before_id: string | null; after_id: string | null; published: boolean; label?: string | null; extra_before_ids?: string[]; extra_after_ids?: string[] }
 export type GalleryPhoto = { src: string; thumb: string; video?: string }
-export type GalleryTile = GalleryPhoto & { key: string; after?: GalleryPhoto }
+export type GalleryTile = GalleryPhoto & { key: string; after?: GalleryPhoto; comparison?: { before: GalleryPhoto[]; after: GalleryPhoto[] } }
 
-export async function listPortfolio(client: SupabaseClient, publicOnly: boolean) {
+export async function listPortfolio(client: SupabaseClient, publicOnly: boolean, readGroups = true) {
   const media: PortfolioMedia[] = []
   const pairs: PortfolioPair[] = []
   const pageSize = 250
@@ -21,6 +21,17 @@ export async function listPortfolio(client: SupabaseClient, publicOnly: boolean)
     media.push(...result.data)
     if (result.data.length < pageSize) break
   }
+  if (readGroups && typeof client.rpc === 'function') {
+    for (let from = 0;; from += pageSize) {
+      const result = await client.rpc('list_salon_portfolio_groups', {p_public_only:publicOnly,p_offset:from,p_limit:pageSize})
+      if (result.error) {
+        if (from === 0 && ['PGRST202','42883'].includes(result.error.code)) break
+        throw result.error
+      }
+      pairs.push(...(result.data as PortfolioPair[]))
+      if (result.data.length < pageSize) return { media, pairs, groupsReady:true }
+    }
+  }
   for (let from = 0;; from += pageSize) {
     const query = client.from('salon_portfolio_pairs').select('id,before_id,after_id,published')
     const result = await (publicOnly ? query.eq('published', true) : query).order('id').range(from, from + pageSize - 1)
@@ -28,7 +39,7 @@ export async function listPortfolio(client: SupabaseClient, publicOnly: boolean)
     pairs.push(...result.data)
     if (result.data.length < pageSize) break
   }
-  return { media, pairs }
+  return { media, pairs, groupsReady:false }
 }
 
 export async function portfolioUrls(client: SupabaseClient, rows: PortfolioMedia[], thumbnailsOnly = false) {
@@ -57,13 +68,22 @@ export function publicTiles(rows: PortfolioMedia[], pairs: PortfolioPair[], sign
     const photo = asPhoto(r, signed)
     return photo ? [[r.id, photo] as const] : []
   }))
-  const paired = new Map(pairs.filter(p => p.published && photos.has(p.before_id) && photos.has(p.after_id)).map(p => [p.before_id, p.after_id]))
-  const usedAfter = new Set(paired.values())
+  const coverGroups = new Map<string, NonNullable<GalleryTile['comparison']> & {groupId:string}>()
+  const groupedIds = new Set<string>()
+  for (const pair of pairs) {
+    if (!pair.published) continue
+    const before = [pair.before_id, ...(pair.extra_before_ids ?? [])].filter((id): id is string => !!id && photos.has(id))
+    const after = [pair.after_id, ...(pair.extra_after_ids ?? [])].filter((id): id is string => !!id && photos.has(id))
+    if (!before.length || !after.length) continue
+    coverGroups.set(before[0], { groupId:pair.id, before: before.map(id => photos.get(id)!), after: after.map(id => photos.get(id)!) })
+    for (const id of [...before.slice(1), ...after]) groupedIds.add(id)
+  }
   return rows.flatMap(row => {
     const photo = photos.get(row.id)
-    if (!photo || usedAfter.has(row.id)) return []
-    const after = paired.get(row.id)
-    return [{ ...photo, key: row.id, after: after ? photos.get(after) : undefined }]
+    if (!photo || groupedIds.has(row.id)) return []
+    const comparison = coverGroups.get(row.id)
+    return [{ ...photo, key: comparison?.groupId ?? row.id, after: comparison?.after[0],
+      ...(comparison ? {comparison:{before:comparison.before,after:comparison.after}} : {}) }]
   })
 }
 

@@ -8,7 +8,7 @@ const pair: PortfolioPair = { id: 'pair', before_id: 'a', after_id: 'b', publish
 describe('javna galerija', () => {
   it('povezuje dvije javne stavke u jednu karticu, s videom', () => {
     const tiles = publicTiles([row('a'), row('b'), row('c')], [pair], new Map())
-    expect(tiles.map(tile => tile.key)).toEqual(['a', 'c'])
+    expect(tiles.map(tile => tile.key)).toEqual(['pair', 'c'])
     expect(tiles[0].after?.video).toBe('/b.mp4')
   })
   it('ne uključuje skrivene stavke i ne skriva preostalu javnu stavku', () => {
