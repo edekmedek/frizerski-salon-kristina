@@ -1,4 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
+import { supabase } from './lib/supabase'
+import { listPortfolio, portfolioUrls, publicTiles } from './lib/salonPortfolio'
+import type { GalleryTile } from './lib/salonPortfolio'
 import newPhotos from './salonPublicGallery.json'
 import './salon-public-gallery.css'
 
@@ -18,10 +21,10 @@ const GALLERY_IMAGES = [
   '/hero-radovi/rad-8.jpg',
   '/hero-radovi/rad-9.jpg',
 ]
-type GalleryPhoto = { src: string; thumb: string; video?: string }
-const galleryPhotos: GalleryPhoto[] = [
-  ...newPhotos,
-  ...GALLERY_IMAGES.map((src) => ({ src, thumb: src })),
+
+const offlinePhotos: GalleryTile[] = [
+  ...newPhotos.map(photo => ({ ...photo, key: photo.src })),
+  ...GALLERY_IMAGES.map((src) => ({ src, thumb: src, key: src })),
 ]
 
 export function SalonGallery({ isOpen, onClose }: SalonGalleryProps) {
@@ -29,6 +32,27 @@ export function SalonGallery({ isOpen, onClose }: SalonGalleryProps) {
 }
 
 function OpenSalonGallery({ onClose }: Pick<SalonGalleryProps, 'onClose'>) {
+  const [galleryPhotos, setGalleryPhotos] = useState<GalleryTile[]>(supabase ? [] : offlinePhotos)
+  const [status, setStatus] = useState<'loading' | 'ready' | 'error'>(supabase ? 'loading' : 'ready')
+  const [side, setSide] = useState<'before' | 'after'>('before')
+  useEffect(() => {
+    const client = supabase
+    if (!client) return
+    let cancelled = false
+    void (async () => {
+      try {
+        const { media, pairs } = await listPortfolio(client, true)
+        const signed = await portfolioUrls(client, media)
+        if (!cancelled) {
+          setGalleryPhotos(publicTiles(media, pairs, signed))
+          setStatus('ready')
+        }
+      } catch {
+        if (!cancelled) setStatus('error')
+      }
+    })()
+    return () => { cancelled = true }
+  }, [])
   const [detail, setDetail] = useState(false)
   const [playing, setPlaying] = useState(false)
   const gridRef = useRef<HTMLDivElement>(null)
@@ -74,13 +98,14 @@ function OpenSalonGallery({ onClose }: Pick<SalonGalleryProps, 'onClose'>) {
         event.preventDefault()
         const direction = event.key === 'ArrowLeft' ? -1 : 1
         setCurrentIndex((prev) => (prev + direction + galleryPhotos.length) % galleryPhotos.length)
+        setSide('before')
         setPlaying(false)
         resetZoom()
       }
     }
     window.addEventListener('keydown', handleKeyDown)
     return () => window.removeEventListener('keydown', handleKeyDown)
-  }, [detail, onClose])
+  }, [detail, onClose, galleryPhotos.length])
 
   function resetZoom() {
     setZoom(1)
@@ -89,12 +114,14 @@ function OpenSalonGallery({ onClose }: Pick<SalonGalleryProps, 'onClose'>) {
   }
 
   function nextImage() {
+    setSide('before')
     setCurrentIndex((prev) => (prev + 1) % galleryPhotos.length)
     setPlaying(false)
     resetZoom()
   }
 
   function prevImage() {
+    setSide('before')
     setCurrentIndex((prev) => (prev - 1 + galleryPhotos.length) % galleryPhotos.length)
     setPlaying(false)
     resetZoom()
@@ -176,7 +203,8 @@ function OpenSalonGallery({ onClose }: Pick<SalonGalleryProps, 'onClose'>) {
     }
   }
 
-  const selectedPhoto = galleryPhotos[currentIndex]
+  const tile = galleryPhotos[currentIndex]
+  const selectedPhoto = side === 'after' ? tile?.after ?? tile : tile
 
   return (
     <div className="salon-gallery-modal" role="dialog" aria-modal="true" aria-label="Galerija frizura">
@@ -186,17 +214,18 @@ function OpenSalonGallery({ onClose }: Pick<SalonGalleryProps, 'onClose'>) {
           <div className="salon-portfolio-header">
             <div>
               <h2>Galerija frizura</h2>
-              <p>{galleryPhotos.length} fotografija</p>
+              <p>{status === 'loading' ? 'Učitavanje…' : status === 'error' ? 'Galerija trenutno nije dostupna.' : galleryPhotos.length + ' objava'}</p>
             </div>
             <button type="button" className="salon-portfolio-control" onClick={onClose} aria-label="Zatvori galeriju">×</button>
           </div>
           <div className="salon-portfolio-scroll">
             <div className="salon-portfolio-grid" ref={gridRef}>
-              {galleryPhotos.map(({ src, thumb, video }, index) => (
-                <button type="button" key={src} data-active={index === currentIndex}
-                  aria-label={video ? `Pokreni video ${index + 1}` : `Otvori fotografiju ${index + 1}`}
-                  onClick={() => { setCurrentIndex(index); resetZoom(); setPlaying(Boolean(video)); setDetail(true) }}>
+              {galleryPhotos.map(({ key, thumb, video, after }, index) => (
+                <button type="button" key={key} data-active={index === currentIndex}
+                  aria-label={after ? 'Otvori Prije / Poslije ' + (index + 1) : video ? `Pokreni video ${index + 1}` : `Otvori fotografiju ${index + 1}`}
+                  onClick={() => { setCurrentIndex(index); setSide('before'); resetZoom(); setPlaying(Boolean(video)); setDetail(true) }}>
                   <img src={thumb} alt="" loading={index < 12 ? 'eager' : 'lazy'} decoding="async" />
+                  {after && <span className="salon-portfolio-pair-label">Prije / Poslije</span>}
                   {video && <span className="salon-portfolio-playbadge" aria-hidden="true">▶</span>}
                 </button>
               ))}
@@ -204,7 +233,7 @@ function OpenSalonGallery({ onClose }: Pick<SalonGalleryProps, 'onClose'>) {
           </div>
         </section>
 
-        {detail && <>
+        {detail && selectedPhoto && <>
         <button ref={detailRef} type="button" className="salon-portfolio-control salon-portfolio-back" onClick={() => { setPlaying(false); setDetail(false) }}>
           ← Sve fotografije
         </button>
@@ -214,6 +243,12 @@ function OpenSalonGallery({ onClose }: Pick<SalonGalleryProps, 'onClose'>) {
           {currentIndex + 1} / {galleryPhotos.length}
         </div>
 
+        {tile?.after && <div className="salon-portfolio-pair-controls" role="group" aria-label="Prije i poslije">
+          <button type="button" className="salon-portfolio-control" aria-pressed={side === 'before'}
+            onClick={() => { resetZoom(); setSide('before'); setPlaying(Boolean(tile.video)) }}>Prije</button>
+          <button type="button" className="salon-portfolio-control" aria-pressed={side === 'after'}
+            onClick={() => { resetZoom(); setSide('after'); setPlaying(Boolean(tile.after?.video)) }}>Poslije</button>
+        </div>}
         {/* Main image area */}
         <div className="salon-gallery-image-wrapper">
           {playing && selectedPhoto.video ? (

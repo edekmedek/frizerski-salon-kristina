@@ -4,6 +4,7 @@ import { afterEach, expect, it, vi } from 'vitest'
 import photos from './salonPublicGallery.json'
 import { SalonGallery } from './SalonGallery'
 
+vi.mock('./lib/supabase', () => ({ supabase: null }))
 afterEach(cleanup)
 
 it('opens the public grid, enlarges a photograph and returns to the grid', () => {

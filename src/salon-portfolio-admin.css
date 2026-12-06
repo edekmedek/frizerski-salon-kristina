@@ -1,0 +1,15 @@
+.portfolio-admin { min-width: 0; }
+.portfolio-admin > * { margin-block: 0 1rem; }
+.portfolio-admin-upload, .portfolio-admin-controls label { display: grid; gap: .35rem; min-width: 0; }
+.portfolio-admin input, .portfolio-admin select { max-width: 100%; }
+.portfolio-admin small { display: block; }
+.portfolio-admin fieldset { border: 1px solid #d5bfcc; border-radius: .75rem; min-width: 0; padding: 1rem; }
+.portfolio-admin-controls { display: flex; flex-wrap: wrap; gap: .5rem; align-items: end; }
+.portfolio-admin button, .portfolio-admin select { min-height: 44px; }
+.portfolio-admin-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 220px), 1fr)); gap: .75rem; }
+.portfolio-admin-cards article { min-width: 0; border: 1px solid #d5bfcc; border-radius: .75rem; padding: .65rem; }
+.portfolio-admin-cards img { width: 100%; aspect-ratio: 1; object-fit: cover; background: #e7dce4; border-radius: .45rem; }
+.portfolio-admin-duo { display: grid; grid-template-columns: 1fr 1fr; gap: .4rem; }
+.portfolio-admin-duo figure { margin: 0; }
+.portfolio-admin-cards p { overflow-wrap: anywhere; }
+.portfolio-admin details { border: 1px solid #d5bfcc; padding: .5rem; border-radius: .5rem; }

@@ -74,3 +74,10 @@ Ažurirano: 14.11.2026. Ovaj dokument pročitati na početku sljedećeg rada na 
 - 84 videa uparena su s istoimenim fotografijama. Ostalih pet ima minijature iz videa. Fotografije koriste WebP; videi su H.264 bez zvuka, pokrecu se izravno klikom na oznacenu slicicu; prije klika se ne ucitavaju.
 - Izmjene: `src/SalonGallery.tsx`, `src/salon-public-gallery.css`, `src/salonPublicGallery.json`, `src/SalonGallery.test.tsx` i web-kopije u `public/galerija-radovi`.
 - Javna objava odobrena 05.12.2026. Za objavu stageati samo navedene datoteke i ovaj dnevnik. Ne stageati izvorni direktorij `Slike`.
+
+### 2026-12-05 | Javna galerija: samostalno uređivanje
+- Nova kartica Javna galerija i zasebne tablice/spremište; privatna Arhiva i Tretmani nisu uključeni.
+- Migracija 20261205000100 prvo mora biti primijenjena i provjerena; tek onda objaviti front-end. U migraciji je 144 početnih javnih stavki. Ako produkcija ostane na starom front-endu, dodane tablice ne utječu na njega.
+- Nove stavke su nacrti. Anon vidi samo objavljene stavke i samo parove s dvije objavljene stavke. Sakrij uklanja stavku iz galerije odmah pri ponovnom otvaranju, a za nove datoteke premješta putanje. Obriši uklanja datoteke. Već spremljene kopije nisu pod našom kontrolom.
+- Nakon prve objave admin pokreće prijenos starih stavki. Potvrditi 144 dostupne stavke, zatim u odvojenoj objavi ukloniti stare statične kopije koje ne koristi naslovnica. Povijest javnog repozitorija ostaje javna.
+- Lokalni PGlite test provjerio početni broj, anon i ne-admin ovlasti, objavu, par i skrivanje. Vitest: 245 testova. Produkcijski test obvezan prije proglašavanja završetka.

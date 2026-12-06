@@ -69,3 +69,7 @@
 }
 .salon-portfolio-video-control { position: absolute; bottom: 3px; z-index: 20; }
 .salon-gallery-container:has(.salon-portfolio-video-control) > .salon-gallery-image-wrapper { max-height: calc(100dvh - 146px); }
+
+.salon-portfolio-pair-label { position: absolute; left: 7px; top: 7px; color: white; background: #231d20e6; border-radius: 6px; padding: 4px 8px; }
+.salon-portfolio-pair-controls { position: absolute; z-index: 20; left: 50%; top: 62px; transform: translateX(-50%); display: flex; gap: .4rem; }
+.salon-portfolio-pair-controls [aria-pressed="true"] { background: #a23f66; }
