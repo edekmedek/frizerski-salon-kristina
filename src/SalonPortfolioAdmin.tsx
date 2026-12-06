@@ -3,8 +3,10 @@ import type { SupabaseClient } from '@supabase/supabase-js'
 import { deletePortfolioMedia, hidePortfolioMedia, listPortfolio, migratePortfolioMedia, portfolioError, portfolioUrls, uploadPortfolioDraft } from './lib/salonPortfolio'
 import type { PortfolioMedia, PortfolioPair } from './lib/salonPortfolio'
 import './salon-portfolio-admin.css'
+import { PortfolioAdminPreview } from './PortfolioAdminPreview'
 
 export function SalonPortfolioAdmin({ client }: { client: SupabaseClient }) {
+  const [preview,setPreview]=useState<PortfolioMedia|null>(null)
   const [media, setMedia] = useState<PortfolioMedia[]>([])
   const [pairs, setPairs] = useState<PortfolioPair[]>([])
   const [urls, setUrls] = useState(new Map<string, string>())
@@ -44,7 +46,7 @@ export function SalonPortfolioAdmin({ client }: { client: SupabaseClient }) {
     }
   }
 
-  const get = (id: string) => media.find(row => row.id === id)
+  const get = (id: string | null) => media.find(row => row.id === id)
   const pairIds = new Set(pairs.flatMap(pair => [pair.before_id, pair.after_id]))
   const available = media.filter(row => !pairIds.has(row.id))
   const thumb = (row: PortfolioMedia) => row.legacy ? row.thumb_path : urls.get(row.thumb_path)
@@ -99,7 +101,7 @@ export function SalonPortfolioAdmin({ client }: { client: SupabaseClient }) {
         }
         return <article key={pair.id}>
           <div className="portfolio-admin-duo">{([['Prije', first], ['Poslije', second]] as const).map(([title, row]) =>
-            <figure key={title}>{row && <img alt={row.label} src={thumb(row)} loading="lazy" />}<figcaption>{title}</figcaption></figure>)}</div>
+            <figure key={title}>{row && <button type="button" className="portfolio-admin-open" aria-label={'Otvori ' + row.label + ' · ' + title} onClick={()=>setPreview(row)}><img alt="" src={thumb(row)} loading="lazy" /></button>}<figcaption>{title}</figcaption></figure>)}</div>
           <p>{pair.published ? (first?.published && second?.published ? 'Par je javan' : 'Par nije vidljiv jer je jedna stavka skrivena') : 'Par je skriven'}</p>
           <div className="portfolio-admin-controls">
             <button type="button" className="secondary" disabled={!!busy || (!pair.published && (!first?.published || !second?.published))}
@@ -127,7 +129,7 @@ export function SalonPortfolioAdmin({ client }: { client: SupabaseClient }) {
         <option value="all">Sve stavke</option><option value="public">Objavljene</option><option value="draft">Skrivene i nacrti</option>
       </select></label>
       <div className="portfolio-admin-cards">{shown.map(row => <article key={row.id}>
-        <img alt={row.label} src={thumb(row)} loading="lazy" decoding="async" />
+        <button type="button" className="portfolio-admin-open" aria-label={'Otvori ' + row.label} onClick={()=>setPreview(row)}><img alt="" src={thumb(row)} loading="lazy" decoding="async" /></button>
         <p><strong>{row.label}</strong><br />{row.video_path ? 'Video' : 'Slika'} · {row.published ? 'Javno' : 'Skriveno'}{pairIds.has(row.id) ? ' · U paru' : ''}</p>
         <div className="portfolio-admin-controls">
           {!pairIds.has(row.id) && <button className="secondary" type="button" disabled={!!busy} onClick={() => {
@@ -150,5 +152,6 @@ export function SalonPortfolioAdmin({ client }: { client: SupabaseClient }) {
       </article>)}</div>
       {!shown.length && <p>Nema stavki za ovaj prikaz.</p>}
     </>}
+    {preview && <PortfolioAdminPreview key={preview.id} client={client} row={preview} thumbnail={thumb(preview)} onClose={()=>setPreview(null)} />}
   </section>
 }
