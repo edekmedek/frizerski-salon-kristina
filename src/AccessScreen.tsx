@@ -6,7 +6,14 @@ import { PricingPage } from './PricingPage'
 import { SalonGallery } from './SalonGallery'
 import './Portal.css'
 
-type AccessMode = 'home' | 'home-redesigned' | 'pricing' | 'admin' | 'admin-recovery' | 'admin-reset-password' | 'client' | 'activate' | 'change-pin' | 'register'
+type AccessMode = 'home' | 'home-redesigned' | 'pricing' | 'admin-picker' | 'admin' | 'admin-recovery' | 'admin-reset-password' | 'client' | 'activate' | 'change-pin' | 'register'
+
+const ADMIN_ACCOUNTS = {
+  Edo: 'edekmedek@gmail.com',
+  Kristina: 'kristinajalusic@gmail.com',
+} as const
+
+type AdminName = keyof typeof ADMIN_ACCOUNTS
 
 interface LoginResult {
   client_id: string | null
@@ -40,7 +47,8 @@ export function AccessScreen() {
   const [pinConfirm, setPinConfirm] = useState('')
   const [registerOffer, setRegisterOffer] = useState(false)
   const [temporaryPin, setTemporaryPin] = useState('')
-  const [adminEmail, setAdminEmail] = useState('edekmedek@gmail.com')
+  const [adminEmail, setAdminEmail] = useState('')
+  const [adminName, setAdminName] = useState<AdminName | null>(null)
   const [adminPassword, setAdminPassword] = useState('')
   const [clientId, setClientId] = useState('')
   const [message, setMessage] = useState('')
@@ -81,14 +89,31 @@ export function AccessScreen() {
     return true
   }
 
+  function showAdminPicker() {
+    setAdminName(null)
+    setAdminEmail('')
+    setAdminPassword('')
+    setMessage('')
+    setMode('admin-picker')
+  }
+
+  function chooseAdmin(name: AdminName) {
+    setAdminName(name)
+    setAdminEmail(ADMIN_ACCOUNTS[name])
+    setAdminPassword('')
+    setMessage('')
+    setMode('admin')
+  }
+
   async function enterAdmin(event: React.FormEvent) {
     event.preventDefault()
     if (!supabase) return setMessage('Supabase nije konfiguriran.')
+    if (!adminName) return showAdminPicker()
     setWorking(true)
     setMessage('')
     try {
       const { data, error } = await supabase.auth.signInWithPassword({
-        email: adminEmail,
+        email: ADMIN_ACCOUNTS[adminName],
         password: adminPassword,
       })
       if (error) {
@@ -156,7 +181,7 @@ export function AccessScreen() {
     window.history.replaceState({}, '', import.meta.env.BASE_URL)
     setAdminPassword('')
     setPinConfirm('')
-    setMode('admin')
+    showAdminPicker()
     setRecoveryReady(false)
     setMessage('Lozinka je promijenjena. Sada se prijavite novom lozinkom.')
     setWorking(false)
@@ -346,13 +371,29 @@ export function AccessScreen() {
         <div className="redesigned-footer-links">
           <button onClick={() => setMode('pricing')}>Cjenik</button>
           <span>•</span>
-          <button onClick={() => setMode('admin')}>Administracija</button>
+          <button onClick={showAdminPicker}>Administracija</button>
         </div>
       </footer>
     </div>}
     {mode === 'pricing' && <PricingPage onClose={() => setMode('home-redesigned')} />}
-    {mode === 'admin' && <form onSubmit={event => void enterAdmin(event)}><h1>Kristinin ulaz</h1><label>Lozinka<input type="password" autoComplete="current-password" required value={adminPassword} onChange={event => setAdminPassword(event.target.value)}/></label>{message&&<p className="form-message" role="alert">{message}</p>}<button className="primary" disabled={working} type="submit">{working?'Prijava…':'Prijavi se'}</button>    <button className="link" type="button" onClick={() => {setMode('home-redesigned');setMessage('')}}>Natrag</button></form>}
-    {mode === 'admin-recovery' && <form onSubmit={event=>void requestAdminRecovery(event)}><h1>Nova administratorska lozinka</h1><p>Upišite e-mail računa. Poslat ćemo sigurnu poveznicu za postavljanje nove lozinke.</p><label>E-mail<input type="email" autoComplete="email" required value={adminEmail} onChange={event=>setAdminEmail(event.target.value)}/></label>{message&&<p className="form-message" role="alert">{message}</p>}<button className="primary" disabled={working} type="submit">{working?'Slanje…':'Pošalji poveznicu'}</button><button className="link" type="button" onClick={()=>{setMode('admin');setMessage('')}}>Natrag na prijavu</button></form>}
+    {mode === 'admin-picker' && <form onSubmit={event => event.preventDefault()}>
+      <h1>Administracija</h1>
+      <p>Tko se prijavljuje?</p>
+      <button className="primary" type="button" onClick={() => chooseAdmin('Edo')}>Edo</button>
+      <button className="primary" type="button" onClick={() => chooseAdmin('Kristina')}>Kristina</button>
+      <button className="link" type="button" onClick={() => setMode('home-redesigned')}>Natrag</button>
+    </form>}
+    {mode === 'admin' && adminName && <form key={adminName} onSubmit={event => void enterAdmin(event)}>
+      <h1>Prijava: {adminName}</h1>
+      <input type="text" name="username" autoComplete="username" value={ADMIN_ACCOUNTS[adminName]}
+        aria-hidden="true" tabIndex={-1} readOnly style={{ position: 'absolute', width: 1, height: 1, opacity: 0, pointerEvents: 'none' }} />
+      <label>Lozinka<input name="password" type="password" autoComplete="current-password" required
+        value={adminPassword} onChange={event => setAdminPassword(event.target.value)} /></label>
+      {message && <p className="form-message" role="alert">{message}</p>}
+      <button className="primary" disabled={working} type="submit">{working ? 'Prijava…' : 'Prijavi se'}</button>
+      <button className="link" disabled={working} type="button" onClick={showAdminPicker}>Odaberi drugi račun</button>
+    </form>}
+    {mode === 'admin-recovery' && <form onSubmit={event=>void requestAdminRecovery(event)}><h1>Nova administratorska lozinka</h1><p>Upišite e-mail računa. Poslat ćemo sigurnu poveznicu za postavljanje nove lozinke.</p><label>E-mail<input type="email" autoComplete="email" required value={adminEmail} onChange={event=>setAdminEmail(event.target.value)}/></label>{message&&<p className="form-message" role="alert">{message}</p>}<button className="primary" disabled={working} type="submit">{working?'Slanje…':'Pošalji poveznicu'}</button><button className="link" type="button" onClick={()=>{showAdminPicker()}}>Natrag na prijavu</button></form>}
     {mode === 'admin-reset-password' && <form onSubmit={event=>void setRecoveredPassword(event)}><h1>Postavite novu lozinku</h1>{!recoveryReady&&<p className="important-note">Provjera sigurnosne poveznice…</p>}<label>Nova lozinka<input type="password" autoComplete="new-password" minLength={8} required disabled={!recoveryReady} value={adminPassword} onChange={event=>setAdminPassword(event.target.value)}/></label><label>Ponovite novu lozinku<input type="password" autoComplete="new-password" minLength={8} required disabled={!recoveryReady} value={pinConfirm} onChange={event=>setPinConfirm(event.target.value)}/></label>{message&&<p className="form-message" role="alert">{message}</p>}<button className="primary" disabled={working||!recoveryReady} type="submit">{working?'Spremanje…':'Spremi novu lozinku'}</button></form>}
     {mode === 'client' && <form onSubmit={event=>void loginClient(event)}><h1>Ulaz za klijente</h1><p>Prijavite se brojem mobitela i četveroznamenkastim PIN-om.</p><label>Broj mobitela<input type="tel" inputMode="tel" autoComplete="tel" required value={phone} onChange={event=>setPhone(event.target.value)}/></label><label>PIN<input type="password" inputMode="numeric" autoComplete="current-password" pattern="[0-9]{4}" maxLength={4} required value={pin} onChange={event=>setPin(event.target.value.replace(/\\D/g,'').slice(0,4))}/></label>{message&&<p className="form-message" role="alert">{message}</p>}{registerOffer&&<div className="registration-offer"><button className="link" type="button" onClick={()=>{setMode('register');setRegisterOffer(false);setMessage('')}}>Registriraj se</button><button className="link" type="button" onClick={()=>{setRegisterOffer(false);setPin('');setMessage('Ispravite broj mobitela.')}}>Ispravi broj</button><button className="link" type="button" onClick={()=>{setMode('home-redesigned');setRegisterOffer(false);setMessage('');setPhone('');setPin('')}}>Povratak na prijavu</button></div>}<button className="primary" disabled={working} type="submit">{working?'Prijava…':'Prijavi se'}</button><button className="link" type="button" onClick={()=>{setMode('register');setRegisterOffer(false);setMessage('')}}>Registriraj se</button><button className="link" type="button" onClick={()=>{setMode('home-redesigned');setMessage('');setRegisterOffer(false)}}>Natrag</button></form>}
     {mode === 'activate' && <form onSubmit={event=>void activatePortal(event)}><h1>Aktivirajte pristup</h1><p>Unesite svoj broj mobitela i odaberite stalni četveroznamenkasti PIN.</p><label>Broj mobitela<input type="tel" inputMode="tel" autoComplete="tel" required value={phone} onChange={event=>setPhone(event.target.value)}/></label><label>Novi PIN<input type="password" inputMode="numeric" autoComplete="new-password" pattern="[0-9]{4}" maxLength={4} required value={pin} onChange={event=>setPin(event.target.value.replace(/\D/g,'').slice(0,4))}/></label><label>Potvrdite PIN<input type="password" inputMode="numeric" autoComplete="new-password" pattern="[0-9]{4}" maxLength={4} required value={pinConfirm} onChange={event=>setPinConfirm(event.target.value.replace(/\D/g,'').slice(0,4))}/></label>{message&&<p className="form-message" role="alert">{message}</p>}<button className="primary" disabled={working} type="submit">{working?'Aktivacija…':'Aktiviraj portal'}</button></form>}
