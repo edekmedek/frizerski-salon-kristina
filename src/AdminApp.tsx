@@ -1680,9 +1680,9 @@ function AdminApp({ onLogout }: { onLogout: () => void }) {
         <button className="boiler-status" type="button" disabled={boilerWorking} onClick={()=>runBoilerCommand('status')}>
           Bojler <span aria-hidden="true">●</span> {boilerWorking
             ? boilerOperation === 'on' ? 'UKLJUČUJEM…' : boilerOperation === 'off' ? 'ISKLJUČUJEM…' : 'PROVJERA…'
-            : confirmedBoilerState === 'on' ? `UKLJUČEN${boilerAvailability !== 'available' ? ' — stanje nepotvrđeno' : ''}`
-              : confirmedBoilerState === 'off' ? `ISKLJUČEN${boilerAvailability !== 'available' ? ' — stanje nepotvrđeno' : ''}`
-                : 'STANJE NEPOZNATO'}
+            : confirmedBoilerState === 'on' ? (boilerAvailability === 'available' ? 'UKLJUČEN' : 'Zadnje: UKLJUČEN')
+              : confirmedBoilerState === 'off' ? (boilerAvailability === 'available' ? 'ISKLJUČEN' : 'Zadnje: ISKLJUČEN')
+                : 'Nema očitanja'}
         </button>
       </div>
       {isSupportedSalonTablet() && <button className="video-doorbell-fab" type="button" disabled={hardwareBusy === 'camera'} onClick={openVideoDoorbell}>Kamera</button>}
