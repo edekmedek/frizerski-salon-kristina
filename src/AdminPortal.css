@@ -1202,7 +1202,7 @@
   font-weight: 700;
 }
 .nuki-state small { font-size: .65rem; font-weight: 500; opacity: .78; }
-.nuki-unknown { color: #9a6715; }
+.nuki-unknown { color: #564b45; background: #f7f2ee; border-radius: 999px; padding: 5px 8px; text-align: center; }
 .boiler-control.busy { opacity: .82; }
 
 .boiler-control button:focus-visible {
@@ -1283,6 +1283,15 @@
     text-overflow: ellipsis;
     white-space: nowrap;
   }
+
+  .app-shell.has-door-controls .door-open-placeholder,
+  .app-shell.has-door-controls .door-lock-button {
+    font-size: 12px;
+    white-space: normal;
+    text-overflow: clip;
+  }
+
+  .app-shell.has-door-controls .door-lock-controls button span { display: none; }
 
   .app-shell.has-door-controls .door-lock-controls {
     min-width: 0;

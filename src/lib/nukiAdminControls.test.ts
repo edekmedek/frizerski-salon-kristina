@@ -6,7 +6,7 @@ const adminStyles = readFileSync('src/AdminPortal.css', 'utf8')
 
 describe('admin Nuki controls', () => {
   it('sends manual lock through the hardware gateway', () => {
-    expect(adminSource).toContain('🔒</span> Zaključaj vrata')
+    expect(adminSource).toContain('🔒</span> Zaključaj')
     expect(adminSource).toContain("sendHardwareCommand('nuki', 'lock')")
   })
 

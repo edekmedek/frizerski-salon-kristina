@@ -1688,13 +1688,13 @@ function AdminApp({ onLogout }: { onLogout: () => void }) {
       {isSupportedSalonTablet() && <button className="video-doorbell-fab" type="button" disabled={hardwareBusy === 'camera'} onClick={openVideoDoorbell}>Kamera</button>}
       <div className="door-access">
         <div className="door-lock-controls">
-          <button className="door-open-placeholder" type="button" disabled={hardwareBusy === 'nuki'} onClick={showDoorLockUnavailable}><span aria-hidden="true">🔓</span> Otvori vrata</button>
-          {nukiDisplay.state !== 'locked' && <button className="door-lock-button" type="button" disabled={hardwareBusy === 'nuki'} onClick={lockSalonDoor}><span aria-hidden="true">🔒</span> Zaključaj vrata</button>}
+          <button className="door-open-placeholder" type="button" disabled={hardwareBusy === 'nuki'} onClick={showDoorLockUnavailable}><span aria-hidden="true">🔓</span> Otvori</button>
+          {nukiDisplay.state !== 'locked' && <button className="door-lock-button" type="button" disabled={hardwareBusy === 'nuki'} onClick={lockSalonDoor}><span aria-hidden="true">🔒</span> Zaključaj</button>}
         </div>
         <div className={`nuki-state nuki-${nukiDisplay.state}`} role="status">
           {nukiDisplay.state === 'locked' ? '🔒 Zaključano'
-            : nukiDisplay.state === 'unlocked' ? '🔓 Otključano' : '⚠ Nepoznato'}
-          {nukiAgeMinutes !== null && <small>Zadnja potvrda prije {nukiAgeMinutes} min</small>}
+            : nukiDisplay.state === 'unlocked' ? '🔓 Otključano' : 'Nema očitanja'}
+          {nukiDisplay.state !== 'unknown' && nukiAgeMinutes !== null && <small>Prije {nukiAgeMinutes} min</small>}
         </div>
       </div>
     </div>}
