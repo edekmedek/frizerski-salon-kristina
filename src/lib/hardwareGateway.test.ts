@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { commandStateFromRow, confirmedStateAge, deviceStateFromRow, displayedNukiState, gatewayFromRow, gatewayIsOnline, isHardwareAction, shouldBootstrapBoilerStatusAt } from './hardwareGateway'
+import { commandStateFromRow, confirmedStateAge, deviceStateFromRow, displayedNukiState, gatewayFromRow, gatewayIsOnline, isHardwareAction, nukiCommandFeedback, shouldBootstrapBoilerStatusAt } from './hardwareGateway'
 
 describe('hardware gateway contracts', () => {
   it('allows only device-specific commands', () => {
@@ -47,5 +47,17 @@ describe('hardware gateway contracts', () => {
     expect(displayedNukiState({ ...locked, state: 'unlocked' }, now).state).toBe('unlocked')
     expect(displayedNukiState({ ...locked, observedAt: '2026-09-13T11:40:00Z' }, now).state).toBe('unknown')
     expect(displayedNukiState({ ...locked, availability: 'stale' }, now).state).toBe('unknown')
+  })
+})
+
+describe('Nuki command feedback', () => {
+  it('distinguishes sending, connecting, and actual BLE acceptance', () => {
+    const now = Date.parse('2026-12-31T12:00:00Z')
+    const c = commandStateFromRow({ id: 'n', device: 'nuki', action: 'unlock', status: 'queued', requested_at: new Date(now).toISOString() })
+    expect(nukiCommandFeedback([c], now)).toEqual({ busy:true, label:'Šaljem…', tone:'pending' })
+    expect(nukiCommandFeedback([{...c,status:'running'}], now).label).toBe('Povezujem…')
+    expect(nukiCommandFeedback([{...c,status:'running',resultCode:'ble_accepted'}], now).label).toBe('Prihvaćeno')
+    expect(nukiCommandFeedback([{...c,status:'failed',completedAt:new Date(now).toISOString()}], now).label).toBe('Nije potvrđeno')
+    expect(nukiCommandFeedback([{...c,status:'succeeded',completedAt:new Date(now).toISOString()}], now+9000).label).toBe('Otvori')
   })
 })

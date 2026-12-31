@@ -38,7 +38,7 @@ import { createTreatmentArchive, deleteTreatmentPhoto, loadTreatmentArchives, re
 import { doorbellService } from './lib/doorbellService'
 import { COMPANION_UNAVAILABLE_MESSAGE, isSupportedSalonTablet, openSalonDoorCompanion } from './lib/tapoApp'
 import { claimAutomaticBoilerStatus, consumeAutomaticBoilerRetry, consumeBoilerResult, consumeBoilerResumeSignal, readCachedBoilerState, readConfirmedBoilerState, requestBoilerCommand, supportsAutomaticBoilerStatus, type BoilerCommand, type BoilerState } from './lib/boilerApp'
-import { BOILER_STATE_STALE_MS, commandStateFromRow, confirmedStateAge, deviceStateFromRow, displayedNukiState, enqueueHardwareCommand, gatewayFromRow, gatewayIsOnline, loadHardwareGateway, shouldBootstrapBoilerStatus, subscribeToHardware, type HardwareAction, type HardwareCommandState, type HardwareDevice, type HardwareDeviceState, type HardwareGateway } from './lib/hardwareGateway'
+import { BOILER_STATE_STALE_MS, commandStateFromRow, confirmedStateAge, deviceStateFromRow, displayedNukiState, enqueueHardwareCommand, gatewayFromRow, gatewayIsOnline, loadHardwareGateway, nukiCommandFeedback, shouldBootstrapBoilerStatus, subscribeToHardware, type HardwareAction, type HardwareCommandState, type HardwareDevice, type HardwareDeviceState, type HardwareGateway } from './lib/hardwareGateway'
 import { isTabletViewport } from './lib/tablet'
 import './Portal.css'
 import './AdminPortal.css'
@@ -157,6 +157,7 @@ function AdminApp({ onLogout }: { onLogout: () => void }) {
   const [hardwareStates, setHardwareStates] = useState<HardwareDeviceState[]>([])
   const [hardwareCommands, setHardwareCommands] = useState<HardwareCommandState[]>([])
   const [hardwareBusy, setHardwareBusy] = useState<HardwareDevice | null>(null)
+  const [hardwareClock, setHardwareClock] = useState(Date.now())
   const [data, setData] = useState<SalonData>(() => loadSalonData())
   const [view, setView] = useState<View>(() => isTabletViewport() ? 'salon-dashboard' : 'pregled')
   const [query, setQuery] = useState('')
@@ -350,10 +351,12 @@ function AdminApp({ onLogout }: { onLogout: () => void }) {
   }
   async function sendHardwareCommand(device: HardwareDevice, action: HardwareAction) {
     if (!supabase || !hardwareGateway || hardwareBusyRef.current) return
+    if (device === 'nuki' && nukiCommandFeedback(hardwareCommands).busy) return
     hardwareBusyRef.current = true
     setHardwareBusy(device)
     try {
-      await enqueueHardwareCommand(supabase, hardwareGateway.id, device, action)
+      const queued = await enqueueHardwareCommand(supabase, hardwareGateway.id, device, action)
+      setHardwareCommands(current => current.some(item => item.id === queued.id) ? current : [queued, ...current].slice(0,20))
       setNotice('Naredba je poslana salon tabletu.')
     } catch (error) {
       setNotice(error instanceof Error ? error.message : 'Naredbu nije moguće poslati.')
@@ -419,6 +422,7 @@ function AdminApp({ onLogout }: { onLogout: () => void }) {
     }
   }, [])
 
+  useEffect(() => { setHardwareClock(Date.now()); const timer = window.setTimeout(() => setHardwareClock(Date.now()), 8_100); return () => window.clearTimeout(timer) }, [hardwareCommands])
   useEffect(() => { boilerBusyRef.current = boilerBusy }, [boilerBusy])
 
   useEffect(() => {
@@ -1668,6 +1672,8 @@ function AdminApp({ onLogout }: { onLogout: () => void }) {
     : confirmedBoilerState === 'unknown' ? 'offline' : 'stale'
   const boilerWorking = boilerBusy || hardwareBusy === 'boiler'
     || hardwareCommands.some(item => item.device === 'boiler' && ['queued', 'claimed', 'running'].includes(item.status))
+  const nukiFeedback = nukiCommandFeedback(hardwareCommands, hardwareClock)
+  const nukiWorking = hardwareBusy === 'nuki' || nukiFeedback.busy
   const nukiDisplay = displayedNukiState(hardwareStates.find(item => item.device === 'nuki'))
   const nukiAgeMinutes = nukiDisplay.age === null ? null : Math.max(0, Math.floor(nukiDisplay.age / 60_000))
   const showDoorControls = Boolean(supabase) || isSupportedSalonTablet()
@@ -1688,8 +1694,8 @@ function AdminApp({ onLogout }: { onLogout: () => void }) {
       {isSupportedSalonTablet() && <button className="video-doorbell-fab" type="button" disabled={hardwareBusy === 'camera'} onClick={openVideoDoorbell}>Kamera</button>}
       <div className="door-access">
         <div className="door-lock-controls">
-          <button className="door-open-placeholder" type="button" disabled={hardwareBusy === 'nuki'} onClick={showDoorLockUnavailable}><span aria-hidden="true">🔓</span> Otvori</button>
-          {nukiDisplay.state !== 'locked' && <button className="door-lock-button" type="button" disabled={hardwareBusy === 'nuki'} onClick={lockSalonDoor}><span aria-hidden="true">🔒</span> Zaključaj</button>}
+          <button className={`door-open-placeholder nuki-command-${nukiFeedback.tone}`} type="button" disabled={nukiWorking} aria-live="polite" onClick={showDoorLockUnavailable}>{hardwareBusy === 'nuki' && !nukiFeedback.busy ? 'Šaljem…' : nukiFeedback.label}</button>
+          {nukiDisplay.state !== 'locked' && <button className="door-lock-button" type="button" disabled={nukiWorking} onClick={lockSalonDoor}><span aria-hidden="true">🔒</span> Zaključaj</button>}
         </div>
         <div className={`nuki-state nuki-${nukiDisplay.state}`} role="status">
           {nukiDisplay.state === 'locked' ? 'Zaključano'

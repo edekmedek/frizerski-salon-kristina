@@ -10,7 +10,7 @@ export type HardwareDeviceState = {
 }
 export type HardwareCommandState = {
   id: string; device: HardwareDevice; action: HardwareAction; status: string
-  resultCode: string; resultDetail: string; requestedAt: string
+  resultCode: string; resultDetail: string; requestedAt: string; completedAt: string | null
 }
 export type HardwareRealtimeChange = { table: 'hardware_gateways' | 'hardware_device_states' | 'hardware_commands'; row: Record<string, unknown> }
 
@@ -64,6 +64,19 @@ export function displayedNukiState(state: HardwareDeviceState | undefined, now =
   return { state: 'unknown' as const, age }
 }
 
+export function nukiCommandFeedback(commands: HardwareCommandState[], now = Date.now()) {
+  const latest = commands.filter(c => c.device === 'nuki').sort((a,b) => Date.parse(b.requestedAt) - Date.parse(a.requestedAt))[0]
+  if (!latest) return { busy: false, label: 'Otvori', tone: 'idle' }
+  if (['queued','claimed','running'].includes(latest.status)) {
+    return { busy: true, label: latest.resultCode === 'ble_accepted' ? 'Prihvaćeno' : latest.status === 'queued' ? 'Šaljem…' : 'Povezujem…', tone: 'pending' }
+  }
+  const age = latest.completedAt ? now - Date.parse(latest.completedAt) : Infinity
+  if (latest.action === 'unlock' && age >= 0 && age < 8_000) {
+    return { busy: false, label: latest.status === 'succeeded' ? 'Izvršeno' : 'Nije potvrđeno', tone: latest.status === 'succeeded' ? 'success' : 'error' }
+  }
+  return { busy: false, label: 'Otvori', tone: 'idle' }
+}
+
 export function gatewayFromRow(row: Record<string, unknown>): HardwareGateway {
   return { id: String(row.id), name: String(row.name), enabled: row.enabled === true,
     lastSeenAt: typeof row.last_seen_at === 'string' ? row.last_seen_at : null }
@@ -80,7 +93,7 @@ export function deviceStateFromRow(row: Record<string, unknown>): HardwareDevice
 export function commandStateFromRow(row: Record<string, unknown>): HardwareCommandState {
   return { id: String(row.id), device: row.device as HardwareDevice, action: row.action as HardwareAction,
     status: String(row.status), resultCode: typeof row.result_code === 'string' ? row.result_code : '',
-    resultDetail: typeof row.result_detail === 'string' ? row.result_detail : '', requestedAt: String(row.requested_at) }
+    resultDetail: typeof row.result_detail === 'string' ? row.result_detail : '', requestedAt: String(row.requested_at), completedAt: typeof row.completed_at === 'string' ? row.completed_at : null }
 }
 
 export async function loadHardwareGateway(client: SupabaseClient) {
@@ -90,7 +103,7 @@ export async function loadHardwareGateway(client: SupabaseClient) {
   if (!gatewayResult.data) return { gateway: null, states: [] as HardwareDeviceState[], commands: [] as HardwareCommandState[] }
   const [stateResult, commandResult] = await Promise.all([
     client.from('hardware_device_states').select('device,state,availability,observed_at,checked_at,detail').eq('gateway_id', gatewayResult.data.id),
-    client.from('hardware_commands').select('id,device,action,status,result_code,result_detail,requested_at')
+    client.from('hardware_commands').select('id,device,action,status,result_code,result_detail,requested_at,completed_at')
       .eq('gateway_id', gatewayResult.data.id).order('requested_at', { ascending: false }).limit(20),
   ])
   if (stateResult.error) throw stateResult.error
@@ -110,7 +123,7 @@ export async function enqueueHardwareCommand(client: SupabaseClient, gatewayId: 
     request_id: crypto.randomUUID(),
   })
   if (error) throw error
-  return data as unknown
+  return commandStateFromRow(Array.isArray(data) ? data[0] : data)
 }
 
 export function subscribeToHardware(client: SupabaseClient, gatewayId: string,
