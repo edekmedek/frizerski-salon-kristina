@@ -422,7 +422,7 @@ function AdminApp({ onLogout }: { onLogout: () => void }) {
     }
   }, [])
 
-  useEffect(() => { setHardwareClock(Date.now()); const timer = window.setTimeout(() => setHardwareClock(Date.now()), 8_100); return () => window.clearTimeout(timer) }, [hardwareCommands])
+  useEffect(() => { const immediate = window.setTimeout(() => setHardwareClock(Date.now()), 0); const expiry = window.setTimeout(() => setHardwareClock(Date.now()), 8_100); return () => { window.clearTimeout(immediate); window.clearTimeout(expiry) } }, [hardwareCommands])
   useEffect(() => { boilerBusyRef.current = boilerBusy }, [boilerBusy])
 
   useEffect(() => {
