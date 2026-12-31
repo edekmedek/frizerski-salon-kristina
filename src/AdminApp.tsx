@@ -37,8 +37,8 @@ import { supabase } from './lib/supabase'
 import { createTreatmentArchive, deleteTreatmentPhoto, loadTreatmentArchives, replaceTreatmentPhoto, type PendingTreatmentPhoto, type TreatmentPhotoSet } from './lib/treatmentPhotoArchive'
 import { doorbellService } from './lib/doorbellService'
 import { COMPANION_UNAVAILABLE_MESSAGE, isSupportedSalonTablet, openSalonDoorCompanion } from './lib/tapoApp'
-import { claimAutomaticBoilerStatus, consumeAutomaticBoilerRetry, consumeBoilerResult, consumeBoilerResumeSignal, readCachedBoilerState, readConfirmedBoilerState, requestBoilerCommand, supportsAutomaticBoilerStatus, type BoilerCommand, type BoilerState } from './lib/boilerApp'
-import { BOILER_STATE_STALE_MS, commandStateFromRow, confirmedStateAge, deviceStateFromRow, displayedNukiState, enqueueHardwareCommand, gatewayFromRow, gatewayIsOnline, loadHardwareGateway, nukiCommandFeedback, shouldBootstrapBoilerStatus, subscribeToHardware, type HardwareAction, type HardwareCommandState, type HardwareDevice, type HardwareDeviceState, type HardwareGateway } from './lib/hardwareGateway'
+import { consumeBoilerResult, consumeBoilerResumeSignal, readCachedBoilerState, readConfirmedBoilerState, requestBoilerCommand, type BoilerCommand, type BoilerState } from './lib/boilerApp'
+import { BOILER_STATE_STALE_MS, commandStateFromRow, confirmedStateAge, deviceStateFromRow, displayedNukiState, enqueueHardwareCommand, gatewayFromRow, gatewayIsOnline, loadHardwareGateway, nukiCommandFeedback, subscribeToHardware, type HardwareAction, type HardwareCommandState, type HardwareDevice, type HardwareDeviceState, type HardwareGateway } from './lib/hardwareGateway'
 import { isTabletViewport } from './lib/tablet'
 import './Portal.css'
 import './AdminPortal.css'
@@ -146,7 +146,7 @@ function emptyAppointment(appointments:Appointment[]):Appointment{
 function AdminApp({ onLogout }: { onLogout: () => void }) {
   const initialAdminPinFields = createEmptyAdminPinFields()
   const [initialBoilerResult] = useState(() => consumeBoilerResult())
-  const [initialBoilerResume] = useState(() => consumeBoilerResumeSignal())
+  useState(() => consumeBoilerResumeSignal())
   const [boilerState] = useState<BoilerState>(() => {
     const result = initialBoilerResult?.result
     return result === 'on' || result === 'off' ? result : readCachedBoilerState()
@@ -407,10 +407,6 @@ function AdminApp({ onLogout }: { onLogout: () => void }) {
             setHardwareCommands(current => [next, ...current.filter(item => item.id !== next.id)].slice(0, 20))
           }
         })
-        if (loaded.gateway && shouldBootstrapBoilerStatus(loaded.states, loaded.commands)) {
-          void enqueueHardwareCommand(supabaseClient, loaded.gateway.id, 'boiler', 'status')
-            .catch(error => console.error('[hardware] initial boiler status failed', error))
-        }
       } catch (error) {
         if (active) console.error('[hardware] initial state load failed', error)
       }
@@ -425,44 +421,7 @@ function AdminApp({ onLogout }: { onLogout: () => void }) {
   useEffect(() => { const immediate = window.setTimeout(() => setHardwareClock(Date.now()), 0); const expiry = window.setTimeout(() => setHardwareClock(Date.now()), 8_100); return () => { window.clearTimeout(immediate); window.clearTimeout(expiry) } }, [hardwareCommands])
   useEffect(() => { boilerBusyRef.current = boilerBusy }, [boilerBusy])
 
-  useEffect(() => {
-    if (!supportsAutomaticBoilerStatus()) return
-    let debounceTimer = 0
-    const scheduleStatus = () => {
-      if (document.visibilityState !== 'visible') return
-      window.clearTimeout(debounceTimer)
-      debounceTimer = window.setTimeout(() => {
-        if (boilerBusyRef.current || !claimAutomaticBoilerStatus()) return
-        runBoilerCommand('status')
-      }, 600)
-    }
-    window.addEventListener('focus', scheduleStatus)
-    window.addEventListener('pageshow', scheduleStatus)
-    document.addEventListener('visibilitychange', scheduleStatus)
-    return () => {
-      window.clearTimeout(debounceTimer)
-      window.removeEventListener('focus', scheduleStatus)
-      window.removeEventListener('pageshow', scheduleStatus)
-      document.removeEventListener('visibilitychange', scheduleStatus)
-    }
-  }, [])
-
-  useEffect(() => {
-    if (!initialBoilerResult || !supportsAutomaticBoilerStatus()
-      || !consumeAutomaticBoilerRetry(initialBoilerResult.result)) return
-    const retryTimer = window.setTimeout(() => {
-      if (!boilerBusyRef.current) runBoilerCommand('status')
-    }, 1_500)
-    return () => window.clearTimeout(retryTimer)
-  }, [initialBoilerResult])
-
-  useEffect(() => {
-    if (!initialBoilerResume || !supportsAutomaticBoilerStatus()) return
-    const resumeTimer = window.setTimeout(() => {
-      if (!boilerBusyRef.current && claimAutomaticBoilerStatus()) runBoilerCommand('status')
-    }, 600)
-    return () => window.clearTimeout(resumeTimer)
-  }, [initialBoilerResume])
+  // Only an explicit user action may launch Tapo for boiler status or control.
   const filteredClients = useMemo(() => {
     const term = query.trim().toLocaleLowerCase('hr')
     return data.clients
