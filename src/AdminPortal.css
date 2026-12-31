@@ -1196,13 +1196,19 @@
   display: flex;
   flex-direction: column;
   align-items: center;
+  justify-content: center;
   gap: 2px;
-  color: #755f55;
-  font-size: .78rem;
-  font-weight: 700;
+  color: #352b26;
+  background: #f7f2ee;
+  border: 1px solid #c8bdb5;
+  border-radius: 999px;
+  padding: 5px 8px;
+  font-size: 14px;
+  font-weight: 800;
+  text-align: center;
 }
-.nuki-state small { font-size: .65rem; font-weight: 500; opacity: .78; }
-.nuki-unknown { color: #564b45; background: #f7f2ee; border-radius: 999px; padding: 5px 8px; text-align: center; }
+.nuki-state small { font-size: 12px; font-weight: 650; color: #564b45; }
+.nuki-unknown { color: #352b26; }
 .boiler-control.busy { opacity: .82; }
 
 .boiler-control button:focus-visible {
@@ -1325,10 +1331,11 @@
   }
 
   .app-shell.has-door-controls .nuki-state {
-    align-items: flex-start;
+    align-items: center;
     min-width: 0;
-    padding: 0 4px;
-    font-size: .8rem;
+    padding: 4px 7px;
+    min-height: 42px;
+    font-size: 14px;
   }
 
   .app-shell.has-door-controls .nuki-state small {

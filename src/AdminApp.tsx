@@ -1692,8 +1692,8 @@ function AdminApp({ onLogout }: { onLogout: () => void }) {
           {nukiDisplay.state !== 'locked' && <button className="door-lock-button" type="button" disabled={hardwareBusy === 'nuki'} onClick={lockSalonDoor}><span aria-hidden="true">🔒</span> Zaključaj</button>}
         </div>
         <div className={`nuki-state nuki-${nukiDisplay.state}`} role="status">
-          {nukiDisplay.state === 'locked' ? '🔒 Zaključano'
-            : nukiDisplay.state === 'unlocked' ? '🔓 Otključano' : 'Nema očitanja'}
+          {nukiDisplay.state === 'locked' ? 'Zaključano'
+            : nukiDisplay.state === 'unlocked' ? 'Otključano' : 'Nema očitanja'}
           {nukiDisplay.state !== 'unknown' && nukiAgeMinutes !== null && <small>Prije {nukiAgeMinutes} min</small>}
         </div>
       </div>
